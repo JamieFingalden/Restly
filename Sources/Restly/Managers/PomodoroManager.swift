@@ -543,7 +543,8 @@ final class PomodoroManager: ObservableObject {
         displayTimer = nil
     }
 
-    private func tickMenuBarDisplay() {
+    /// internal 只为测试：菜单展开期间的按钮刷新要不靠真实 Timer 也能触发。
+    func tickMenuBarDisplay() {
         guard case .running = session.status else { return }
         menuBarStatus = .running(menuBarText(countdownText(at: Date()) ?? "0:00"))
     }

@@ -8,6 +8,7 @@ final class AppEnvironment: ObservableObject {
     let pomodoroManager: PomodoroManager
     let launchAtLoginManager: LaunchAtLoginManager
     let settingsWindowController: SettingsWindowController
+    let statusBarController: StatusBarController
     private var menuPreviewWindowController: MenuPreviewWindowController?
 
     init() {
@@ -77,11 +78,19 @@ final class AppEnvironment: ObservableObject {
             settingsWindowController?.show()
         }
 
+        let statusBarController = StatusBarController(
+            settings: settings,
+            reminderManager: reminderManager,
+            pomodoroManager: pomodoroManager,
+            settingsWindowController: settingsWindowController
+        )
+
         self.settings = settings
         self.reminderManager = reminderManager
         self.pomodoroManager = pomodoroManager
         self.launchAtLoginManager = launchAtLoginManager
         self.settingsWindowController = settingsWindowController
+        self.statusBarController = statusBarController
 
         if arguments.contains("--show-settings") {
             settingsWindowController.perform(#selector(SettingsWindowController.show), with: nil, afterDelay: 1)
@@ -130,37 +139,11 @@ final class AppEnvironment: ObservableObject {
             }
         }
         if arguments.contains("--open-menu") {
-            // 打开真实的菜单栏菜单用于调试/截图 —— 状态项注册有快有慢，多点几次。
-            Task { @MainActor in
-                for _ in 0..<8 {
-                    try? await Task.sleep(for: .seconds(0.5))
-                    if Self.clickMenuBarStatusItem() { break }
-                }
+            // 打开真实的菜单栏菜单用于调试/截图 —— 给窗口服务留一小拍完成布局。
+            Task { @MainActor [weak statusBarController] in
+                try? await Task.sleep(for: .seconds(0.5))
+                _ = statusBarController?.openMenu()
             }
         }
-    }
-
-    /// 点开自家菜单栏菜单。老的 statusItems KVC 在新系统上已经取不到了，
-    /// 改从自家窗口树里找：真正的状态栏窗口在屏幕内，占位窗口都堆在
-    /// 屏幕外的 (0, -39)，按钮是窗口内容视图里的 NSStatusBarButton。
-    @discardableResult
-    private static func clickMenuBarStatusItem() -> Bool {
-        let window = NSApp.windows.first {
-            $0.className == "NSStatusBarWindow" && $0.frame.minY > 0
-        }
-        guard let button = window.flatMap({ statusBarButton(in: $0.contentView) }) else {
-            return false
-        }
-        button.performClick(nil)
-        return true
-    }
-
-    private static func statusBarButton(in view: NSView?) -> NSStatusBarButton? {
-        guard let view else { return nil }
-        if let button = view as? NSStatusBarButton { return button }
-        for subview in view.subviews {
-            if let button = statusBarButton(in: subview) { return button }
-        }
-        return nil
     }
 }
